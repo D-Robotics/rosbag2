@@ -137,6 +137,16 @@ def _build_container(context, *args, **kwargs):
             f"max_cache_size:= must be an integer (bytes). Got: "
             f"{LaunchConfiguration('max_cache_size').perform(context)!r}") from e
 
+    # Storage config yaml (e.g. mcap chunk compression) passed through as the
+    # Recorder's storage_config_uri param. Empty = storage defaults (no
+    # compression). Fail-loud on a missing file, mirroring the record_config
+    # check above.
+    storage_config_uri = LaunchConfiguration('storage_config_uri').perform(context).strip()
+    if storage_config_uri:
+        if not os.path.isfile(storage_config_uri):
+            raise ValueError(
+                f"storage_config_uri:= file not found: {storage_config_uri!r}")
+
     # bag_uri is the parent folder; the bag itself goes into a subfolder named
     # bag_name (if given) or the same `rosbag2_%Y_%m_%d-%H_%M_%S` default that
     # `ros2 bag record` uses when no -o is supplied.
@@ -174,6 +184,8 @@ def _build_container(context, *args, **kwargs):
         parameters['topics'] = topics_list
     if qos_overrides_path:
         parameters['qos_profile_overrides_path'] = qos_overrides_path
+    if storage_config_uri:
+        parameters['storage_config_uri'] = storage_config_uri
 
     # Compression options (CLI parity: --compression-mode/--compression-format).
     # Empty strings mean disabled — the Recorder treats them as unset.
@@ -252,6 +264,11 @@ def generate_launch_description():
         DeclareLaunchArgument('delay', default_value='true',
                               description='Enable delayed cache consumption (d-robotics perf '
                                           'optimization). Set to false to flush on every message.'),
+        DeclareLaunchArgument('storage_config_uri', default_value='',
+                              description='Storage config yaml path (same format as `ros2 bag '
+                                          'record --storage-config-file`, e.g. mcap chunk '
+                                          'compression) forwarded to the Recorder. Empty = '
+                                          'storage defaults (no compression).'),
         DeclareLaunchArgument('compression_mode', default_value='',
                               description='Compression mode (CLI parity with --compression-mode; '
                                           'e.g. file). Empty = disabled.'),
